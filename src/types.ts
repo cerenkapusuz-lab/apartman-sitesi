@@ -70,6 +70,7 @@ export interface AnnouncementItem {
   title: string;
   category: 'Duyuru' | 'Toplantı Kararı' | 'Acil' | 'Bakım';
   content: string;
+  isPublic?: boolean;
   createdAt: string;
 }
 
@@ -144,8 +145,27 @@ export interface MaintenanceItem {
 
 export interface RulesData {
   buildingName: string;
+  buildingAddress?: string;
+  totalApartments?: number;
+  totalBlocks?: number;
   rules: string[];
   managerContactVisible: boolean;
+  managerContact: {
+    displayName: string;
+    contactChannel: string;
+    officeHours: string;
+  } | null;
+}
+
+export interface PublicOverview {
+  buildingName: string;
+  buildingAddress: string;
+  stats: {
+    totalApartments: number;
+    totalParkingSpots: number;
+    totalBlocks: number;
+  };
+  publicAnnouncements: AnnouncementItem[];
   managerContact: {
     displayName: string;
     contactChannel: string;

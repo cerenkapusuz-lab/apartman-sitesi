@@ -681,12 +681,13 @@ export function registerApiRoutes(app: Express, broadcast: BroadcastFn): void {
 
   app.get('/api/announcements', requireAuth, requireRoles('admin', 'resident'), (_req: AuthedRequest, res: Response) => {
     const rows = db
-      .prepare('SELECT id, title, category, content, created_at FROM announcements ORDER BY id DESC')
+      .prepare('SELECT id, title, category, content, is_public, created_at FROM announcements ORDER BY id DESC')
       .all() as Array<{
       id: number;
       title: string;
       category: string;
       content: string;
+      is_public: number;
       created_at: string;
     }>;
 
@@ -696,6 +697,7 @@ export function registerApiRoutes(app: Express, broadcast: BroadcastFn): void {
         title: a.title,
         category: a.category,
         content: a.content,
+        isPublic: a.is_public === 1,
         createdAt: a.created_at,
       })),
     });
@@ -705,6 +707,7 @@ export function registerApiRoutes(app: Express, broadcast: BroadcastFn): void {
     const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
     const category = typeof req.body?.category === 'string' ? req.body.category.trim() : '';
     const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
+    const isPublic = req.body?.isPublic ? 1 : 0;
 
     if (!title || !content || !['Duyuru', 'Toplantı Kararı', 'Acil', 'Bakım'].includes(category)) {
       res.status(400).json({ error: 'Başlık, geçerli kategori ve içerik zorunludur.' });
@@ -712,10 +715,21 @@ export function registerApiRoutes(app: Express, broadcast: BroadcastFn): void {
     }
 
     const info = db
-      .prepare('INSERT INTO announcements (title, category, content) VALUES (?, ?, ?)')
-      .run(title, category, content);
+      .prepare('INSERT INTO announcements (title, category, content, is_public) VALUES (?, ?, ?, ?)')
+      .run(title, category, content, isPublic);
 
     res.status(201).json({ id: Number(info.lastInsertRowid) });
+  });
+
+  app.patch('/api/announcements/:id/public', requireAuth, requireRoles('admin'), (req: AuthedRequest, res: Response) => {
+    const id = parsePositiveInt(req.params.id);
+    if (!id) {
+      res.status(400).json({ error: 'Geçersiz duyuru kimliği.' });
+      return;
+    }
+    const isPublic = req.body?.isPublic ? 1 : 0;
+    db.prepare('UPDATE announcements SET is_public = ? WHERE id = ?').run(isPublic, id);
+    res.json({ ok: true });
   });
 
   app.delete('/api/announcements/:id', requireAuth, requireRoles('admin'), (req: AuthedRequest, res: Response) => {
@@ -1171,12 +1185,16 @@ export function registerApiRoutes(app: Express, broadcast: BroadcastFn): void {
   app.get('/api/rules', requireAuth, requireRoles('admin', 'resident'), (req: AuthedRequest, res: Response) => {
     const row = db
       .prepare(
-        `SELECT building_name, rules_json, manager_contact_visible, manager_display_name,
+        `SELECT building_name, building_address, total_apartments, total_blocks,
+                rules_json, manager_contact_visible, manager_display_name,
                 manager_contact_channel, manager_office_hours
          FROM building_rules WHERE id = 1`
       )
       .get() as {
       building_name: string;
+      building_address: string;
+      total_apartments: number;
+      total_blocks: number;
       rules_json: string;
       manager_contact_visible: number;
       manager_display_name: string;
@@ -1188,6 +1206,9 @@ export function registerApiRoutes(app: Express, broadcast: BroadcastFn): void {
 
     res.json({
       buildingName: row.building_name,
+      buildingAddress: row.building_address,
+      totalApartments: row.total_apartments,
+      totalBlocks: row.total_blocks,
       rules: JSON.parse(row.rules_json) as string[],
       managerContactVisible: row.manager_contact_visible === 1,
       managerContact: showContact
@@ -1202,6 +1223,10 @@ export function registerApiRoutes(app: Express, broadcast: BroadcastFn): void {
 
   app.put('/api/rules', requireAuth, requireRoles('admin'), (req: AuthedRequest, res: Response) => {
     const buildingName = typeof req.body?.buildingName === 'string' ? req.body.buildingName.trim() : '';
+    const buildingAddress =
+      typeof req.body?.buildingAddress === 'string' && req.body.buildingAddress.trim()
+        ? req.body.buildingAddress.trim()
+        : 'Çankaya Mah. 1420. Sokak No: 12, Ankara';
     const rawRules = Array.isArray(req.body?.rules) ? req.body.rules : [];
     const rules = rawRules.map((r: unknown) => (typeof r === 'string' ? r.trim() : '')).filter((r: string) => r.length > 0);
     const managerContactVisible = req.body?.managerContactVisible ? 1 : 0;
@@ -1217,11 +1242,12 @@ export function registerApiRoutes(app: Express, broadcast: BroadcastFn): void {
 
     db.prepare(
       `UPDATE building_rules
-       SET building_name = ?, rules_json = ?, manager_contact_visible = ?,
+       SET building_name = ?, building_address = ?, rules_json = ?, manager_contact_visible = ?,
            manager_display_name = ?, manager_contact_channel = ?, manager_office_hours = ?
        WHERE id = 1`
     ).run(
       buildingName,
+      buildingAddress,
       JSON.stringify(rules),
       managerContactVisible,
       managerDisplayName,
@@ -1230,5 +1256,73 @@ export function registerApiRoutes(app: Express, broadcast: BroadcastFn): void {
     );
 
     res.json({ ok: true });
+  });
+
+  // =========================================================================
+  // 11. PUBLIC LANDING PAGE OVERVIEW (Strictly non-sensitive public info)
+  // =========================================================================
+
+  app.get('/api/public/overview', (_req, res: Response) => {
+    const rulesRow = db
+      .prepare(
+        `SELECT building_name, building_address, total_apartments, total_blocks,
+                manager_contact_visible, manager_display_name, manager_contact_channel, manager_office_hours
+         FROM building_rules WHERE id = 1`
+      )
+      .get() as {
+      building_name: string;
+      building_address: string;
+      total_apartments: number;
+      total_blocks: number;
+      manager_contact_visible: number;
+      manager_display_name: string;
+      manager_contact_channel: string;
+      manager_office_hours: string;
+    };
+
+    const parkingRow = db.prepare('SELECT total_spots FROM parking_config WHERE id = 1').get() as {
+      total_spots: number;
+    };
+
+    const publicAnnouncements = db
+      .prepare(
+        `SELECT id, title, category, content, created_at
+         FROM announcements
+         WHERE is_public = 1
+         ORDER BY id DESC
+         LIMIT 3`
+      )
+      .all() as Array<{
+      id: number;
+      title: string;
+      category: string;
+      content: string;
+      created_at: string;
+    }>;
+
+    res.json({
+      buildingName: rulesRow.building_name,
+      buildingAddress: rulesRow.building_address,
+      stats: {
+        totalApartments: rulesRow.total_apartments,
+        totalParkingSpots: parkingRow?.total_spots ?? 14,
+        totalBlocks: rulesRow.total_blocks,
+      },
+      publicAnnouncements: publicAnnouncements.map((a) => ({
+        id: a.id,
+        title: a.title,
+        category: a.category,
+        content: a.content,
+        createdAt: a.created_at,
+      })),
+      managerContact:
+        rulesRow.manager_contact_visible === 1
+          ? {
+              displayName: rulesRow.manager_display_name,
+              contactChannel: rulesRow.manager_contact_channel,
+              officeHours: rulesRow.manager_office_hours,
+            }
+          : null,
+    });
   });
 }

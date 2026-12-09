@@ -81,6 +81,7 @@ export function initDatabase(): void {
       title TEXT NOT NULL,
       category TEXT NOT NULL CHECK(category IN ('Duyuru', 'Toplantı Kararı', 'Acil', 'Bakım')),
       content TEXT NOT NULL,
+      is_public INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -146,6 +147,9 @@ export function initDatabase(): void {
     CREATE TABLE IF NOT EXISTS building_rules (
       id INTEGER PRIMARY KEY CHECK(id = 1),
       building_name TEXT NOT NULL,
+      building_address TEXT NOT NULL DEFAULT 'Çankaya Mah. 1420. Sokak No: 12, Ankara',
+      total_apartments INTEGER NOT NULL DEFAULT 48,
+      total_blocks INTEGER NOT NULL DEFAULT 2,
       rules_json TEXT NOT NULL,
       manager_contact_visible INTEGER NOT NULL DEFAULT 1,
       manager_display_name TEXT NOT NULL,
@@ -154,7 +158,27 @@ export function initDatabase(): void {
     );
   `);
 
+  ensureSchemaMigrations();
   seedInitialData();
+}
+
+function ensureSchemaMigrations(): void {
+  const annCols = db.prepare('PRAGMA table_info(announcements)').all() as Array<{ name: string }>;
+  if (!annCols.some((c) => c.name === 'is_public')) {
+    db.exec('ALTER TABLE announcements ADD COLUMN is_public INTEGER NOT NULL DEFAULT 0;');
+    db.exec('UPDATE announcements SET is_public = 1;');
+  }
+
+  const ruleCols = db.prepare('PRAGMA table_info(building_rules)').all() as Array<{ name: string }>;
+  if (!ruleCols.some((c) => c.name === 'building_address')) {
+    db.exec("ALTER TABLE building_rules ADD COLUMN building_address TEXT NOT NULL DEFAULT 'Çankaya Mah. 1420. Sokak No: 12, Ankara';");
+  }
+  if (!ruleCols.some((c) => c.name === 'total_apartments')) {
+    db.exec('ALTER TABLE building_rules ADD COLUMN total_apartments INTEGER NOT NULL DEFAULT 48;');
+  }
+  if (!ruleCols.some((c) => c.name === 'total_blocks')) {
+    db.exec('ALTER TABLE building_rules ADD COLUMN total_blocks INTEGER NOT NULL DEFAULT 2;');
+  }
 }
 
 export function rebuildParkingGrid(totalSpots: number, guestSpotsCount: number): void {
@@ -271,22 +295,25 @@ function seedInitialData(): void {
 
   // Announcements & meeting decisions
   const insertAnnouncement = db.prepare(`
-    INSERT INTO announcements (title, category, content) VALUES (?, ?, ?)
+    INSERT INTO announcements (title, category, content, is_public) VALUES (?, ?, ?, ?)
   `);
   insertAnnouncement.run(
     'Aralık Ayı Olağan Kat Malikleri Toplantı Kararı',
     'Toplantı Kararı',
-    'Çatı oluklarının kış bakımı ve bahçe aydınlatmalarının zaman saatiyle otomatikleştirilmesi oy çokluğuyla kabul edilmiştir. Uygulama bu ay içinde tamamlanacaktır.'
+    'Çatı oluklarının kış bakımı ve bahçe aydınlatmalarının zaman saatiyle otomatikleştirilmesi oy çokluğuyla kabul edilmiştir. Uygulama bu ay içinde tamamlanacaktır.',
+    1
   );
   insertAnnouncement.run(
     'Asansör Yıllık Periyodik Güvenlik Muayenesi',
     'Bakım',
-    'Makine mühendisleri odası kontrolü bu Cuma 10.00 - 12.00 saatleri arasında yapılacaktır. Kontrol süresince asansör geçici olarak servis dışı kalacaktır.'
+    'Makine mühendisleri odası kontrolü bu Cuma 10.00 - 12.00 saatleri arasında yapılacaktır. Kontrol süresince asansör geçici olarak servis dışı kalacaktır.',
+    1
   );
   insertAnnouncement.run(
     'Hidrofor ve Su Deposu Dezenfeksiyon Programı',
     'Acil',
-    'Apartman ana su deposu temizliği nedeniyle Cumartesi günü 13.00 - 15.30 saatleri arasında su kesintisi uygulanacaktır.'
+    'Apartman ana su deposu temizliği nedeniyle Cumartesi günü 13.00 - 15.30 saatleri arasında su kesintisi uygulanacaktır.',
+    1
   );
 
   // Polls (1 secret vote per apartment)

@@ -1,39 +1,53 @@
 import React, { useState } from 'react';
-import { Building2, KeyRound, Lock, Mail, ShieldCheck, ChevronDown, ChevronUp } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, KeyRound, Lock, Mail, ShieldCheck, ChevronDown, ChevronUp } from 'lucide-react';
 import { apiFetch } from '../api.ts';
 import type { AuthUser } from '../types.ts';
 
 interface LoginViewProps {
+  buildingName?: string;
   onLoginSuccess: (token: string, user: AuthUser) => void;
+  onBackHome: () => void;
 }
+
+const LOGIN_IMAGE = '/src/assets/images/login_architecture_1796848582167.jpg';
 
 const SEED_ACCOUNTS = [
   {
+    tab: 'resident' as const,
+    roleLabel: 'Sakin · Daire 1',
+    email: 'daire1@gunesapartmani.local',
+    detail: 'Yalnızca Daire 1 verileri ve ortak alanlar',
+  },
+  {
+    tab: 'resident' as const,
+    roleLabel: 'Sakin · Daire 4',
+    email: 'daire4@gunesapartmani.local',
+    detail: 'Yalnızca Daire 4 verileri ve ortak alanlar',
+  },
+  {
+    tab: 'admin' as const,
     roleLabel: 'Yönetici',
     email: 'yonetici@gunesapartmani.local',
     detail: 'Tüm yönetim yetkileri',
   },
   {
+    tab: 'admin' as const,
     roleLabel: 'Güvenlik Görevlisi',
     email: 'guvenlik@gunesapartmani.local',
     detail: 'Otopark kroki & günlük misafir takibi',
   },
-  {
-    roleLabel: 'Sakin (Daire 1)',
-    email: 'daire1@gunesapartmani.local',
-    detail: 'Yalnızca Daire 1 verileri ve ortak alanlar',
-  },
-  {
-    roleLabel: 'Sakin (Daire 4)',
-    email: 'daire4@gunesapartmani.local',
-    detail: 'Yalnızca Daire 4 verileri ve ortak alanlar',
-  },
 ];
 
-export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
+export const LoginView: React.FC<LoginViewProps> = ({
+  buildingName = 'GÜNEŞ APARTMANI',
+  onLoginSuccess,
+  onBackHome,
+}) => {
+  const [loginTab, setLoginTab] = useState<'resident' | 'admin'>('resident');
   const [mode, setMode] = useState<'login' | 'forgot'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -48,7 +62,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
     try {
       const data = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, rememberMe }),
       });
       onLoginSuccess(data.token, data.user);
     } catch (err) {
@@ -77,40 +91,109 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
     }
   };
 
-  const fillSeedAccount = (seedEmail: string) => {
+  const fillSeedAccount = (seedEmail: string, tab: 'resident' | 'admin') => {
     setMode('login');
+    setLoginTab(tab);
     setEmail(seedEmail);
     setPassword('Gunes2026!');
     setError('');
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-between px-4 py-8 sm:px-6 lg:px-8">
-      <div className="flex-1 flex items-center justify-center">
-        <div className="w-full max-w-lg space-y-6">
-          {/* Kurumsal Başlık */}
-          <div className="text-center space-y-3">
-            <div className="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-slate-900 text-white">
-              <Building2 className="w-7 h-7" aria-hidden="true" />
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-              Güneş Apartmanı Yönetim Portalı
+    <div className="min-h-screen bg-[#F2F2F2] text-[#111111] flex flex-col justify-between p-4 sm:p-6 lg:p-10">
+      {/* Üst Ana Sayfa Dönüş Bağlantısı */}
+      <div className="max-w-7xl mx-auto w-full flex items-center justify-between gap-4 pb-6">
+        <button
+          type="button"
+          onClick={onBackHome}
+          className="theme-pill-btn inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold tracking-[0.14em] uppercase border border-[#111111] bg-white hover:bg-[#111111] hover:text-white"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>ANA SAYFA</span>
+        </button>
+
+        <span className="font-display text-xs sm:text-sm font-bold tracking-[0.1em] uppercase text-[#111111]">
+          {buildingName}
+        </span>
+      </div>
+
+      {/* İkiye Bölünmüş Ana Giriş Alanı */}
+      <div className="max-w-7xl mx-auto w-full flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+        {/* Sol: Büyük Yuvarlak Köşeli Bina Fotoğrafı ve HOŞ GELDİNİZ Başlığı */}
+        <div className="lg:col-span-6 relative rounded-[20px] overflow-hidden border border-[#E2E4E7] min-h-[280px] lg:min-h-[600px] bg-neutral-200">
+          <img
+            src={LOGIN_IMAGE}
+            alt="Apartman giriş lobisi mimarisi"
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover grayscale contrast-105"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-black/15"
+          />
+          <div className="absolute inset-x-6 bottom-6 sm:inset-x-10 sm:bottom-10 space-y-3 text-white">
+            <span className="inline-block px-4 py-1 rounded-full border border-white/50 text-[11px] font-semibold tracking-[0.14em] uppercase">
+              KAPALI SAKİN &amp; YÖNETİM PORTALI
+            </span>
+            <h1 className="font-display text-3xl sm:text-5xl font-bold uppercase leading-[1.02]">
+              <span className="block text-white">HOŞ</span>
+              <span className="block text-neutral-300">GELDİNİZ</span>
             </h1>
-            <p className="text-base text-slate-600">
-              Yalnızca apartman yönetimi tarafından tanımlanan sakin, yönetici ve güvenlik personeli giriş yapabilir.
+            <p className="text-xs uppercase tracking-[0.12em] text-neutral-200 max-w-md leading-relaxed">
+              YALNIZCA YÖNETİCİ TARAFINDAN TANIMLANAN SAKİNLER VE GÖREVLİ PERSONEL GİRİŞ YAPABİLİR.
             </p>
           </div>
+        </div>
 
-          {/* Giriş / Şifre Sıfırlama Kartı */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
+        {/* Sağ: Sade Beyaz Giriş Kartı */}
+        <div className="lg:col-span-6 flex flex-col justify-center space-y-5">
+          <div className="theme-card p-6 sm:p-10 space-y-7 bg-white">
+            {/* Hap Sekmeler: SAKİN GİRİŞİ | YÖNETİCİ GİRİŞİ */}
+            <div role="tablist" aria-label="Giriş türü" className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={loginTab === 'resident'}
+                onClick={() => {
+                  setLoginTab('resident');
+                  setMode('login');
+                  setError('');
+                }}
+                className={`theme-pill-btn min-h-[48px] px-4 py-2.5 text-xs font-semibold tracking-[0.12em] uppercase border ${
+                  loginTab === 'resident'
+                    ? 'bg-[#111111] text-white border-[#111111]'
+                    : 'bg-white text-[#111111] border-[#111111] hover:bg-[#F5F5F5]'
+                }`}
+              >
+                SAKİN GİRİŞİ
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={loginTab === 'admin'}
+                onClick={() => {
+                  setLoginTab('admin');
+                  setMode('login');
+                  setError('');
+                }}
+                className={`theme-pill-btn min-h-[48px] px-4 py-2.5 text-xs font-semibold tracking-[0.12em] uppercase border ${
+                  loginTab === 'admin'
+                    ? 'bg-[#111111] text-white border-[#111111]'
+                    : 'bg-white text-[#111111] border-[#111111] hover:bg-[#F5F5F5]'
+                }`}
+              >
+                YÖNETİCİ GİRİŞİ
+              </button>
+            </div>
+
             {mode === 'login' ? (
               <form onSubmit={handleLogin} className="space-y-5">
                 <div className="space-y-2">
-                  <label htmlFor="login-email" className="block text-base font-semibold text-slate-900">
-                    E-posta Adresi
+                  <label htmlFor="login-email" className="block kicker-caps text-[#111111]">
+                    E-POSTA ADRESİ
                   </label>
                   <div className="relative">
-                    <Mail className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                    <Mail className="w-4 h-4 text-[#8E9BAA] absolute left-4 top-1/2 -translate-y-1/2" aria-hidden="true" />
                     <input
                       id="login-email"
                       type="email"
@@ -118,31 +201,22 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                       autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="ornek@gunesapartmani.local"
-                      className="w-full min-h-[48px] pl-11 pr-4 py-3 text-base bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-slate-900"
+                      placeholder={
+                        loginTab === 'resident'
+                          ? 'daire1@gunesapartmani.local'
+                          : 'yonetici@gunesapartmani.local'
+                      }
+                      className="w-full min-h-[50px] pl-11 pr-4 py-3 text-base bg-white border border-[#E2E4E7] rounded-2xl text-[#111111] placeholder:text-[#8E9BAA] focus:outline-none focus:border-[#111111]"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label htmlFor="login-password" className="block text-base font-semibold text-slate-900">
-                      Şifre
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMode('forgot');
-                        setError('');
-                        setInfoMessage('');
-                      }}
-                      className="text-sm font-semibold text-slate-700 hover:text-slate-900 underline underline-offset-4 py-1"
-                    >
-                      Şifremi Unuttum
-                    </button>
-                  </div>
+                  <label htmlFor="login-password" className="block kicker-caps text-[#111111]">
+                    ŞİFRE
+                  </label>
                   <div className="relative">
-                    <Lock className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                    <Lock className="w-4 h-4 text-[#8E9BAA] absolute left-4 top-1/2 -translate-y-1/2" aria-hidden="true" />
                     <input
                       id="login-password"
                       type="password"
@@ -151,13 +225,37 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Şifrenizi giriniz"
-                      className="w-full min-h-[48px] pl-11 pr-4 py-3 text-base bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-slate-900"
+                      className="w-full min-h-[50px] pl-11 pr-4 py-3 text-base bg-white border border-[#E2E4E7] rounded-2xl text-[#111111] placeholder:text-[#8E9BAA] focus:outline-none focus:border-[#111111]"
                     />
                   </div>
                 </div>
 
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <label className="inline-flex items-center gap-2.5 cursor-pointer text-xs uppercase tracking-[0.1em] text-[#3F4750]">
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMe(e.target.checked)}
+                      className="w-4 h-4 rounded border-[#8E9BAA] text-[#111111]"
+                    />
+                    <span>BENİ HATIRLA</span>
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('forgot');
+                      setError('');
+                      setInfoMessage('');
+                    }}
+                    className="text-xs font-semibold tracking-[0.1em] uppercase text-[#111111] hover:text-[#4FA8DC] underline underline-offset-4"
+                  >
+                    ŞİFREMİ UNUTTUM
+                  </button>
+                </div>
+
                 {error && (
-                  <div role="alert" className="p-4 rounded-xl bg-red-50 border border-red-200 text-base font-medium text-red-800">
+                  <div role="alert" className="p-4 rounded-2xl bg-red-50 border border-red-200 text-sm font-medium text-red-800">
                     {error}
                   </div>
                 )}
@@ -165,26 +263,27 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full min-h-[52px] px-6 py-3.5 text-base font-semibold text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-60 rounded-xl transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
+                  className="theme-pill-btn w-full min-h-[54px] px-6 py-3.5 text-xs font-semibold tracking-[0.16em] uppercase text-white bg-[#111111] hover:bg-neutral-800 disabled:opacity-60 inline-flex items-center justify-center gap-2"
                 >
-                  {loading ? 'Giriş Yapılıyor...' : 'Güvenli Giriş Yap'}
+                  <span>{loading ? 'GİRİŞ YAPILIYOR...' : 'GİRİŞ YAP'}</span>
+                  <ArrowUpRight className="w-4 h-4 text-[#4FA8DC]" aria-hidden="true" />
                 </button>
               </form>
             ) : (
               <form onSubmit={handleForgotSubmit} className="space-y-5">
-                <div className="space-y-1">
-                  <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-                    <KeyRound className="w-5 h-5 text-slate-700" aria-hidden="true" />
-                    <span>Şifre Sıfırlama Talebi</span>
+                <div className="space-y-1.5">
+                  <h2 className="font-display text-xl font-bold uppercase text-[#111111] flex items-center gap-2">
+                    <KeyRound className="w-5 h-5 text-[#4FA8DC]" aria-hidden="true" />
+                    <span>ŞİFRE SIFIRLAMA TALEBİ</span>
                   </h2>
-                  <p className="text-base text-slate-600">
-                    Kapalı sistem güvenliği gereği şifre sıfırlama talebiniz apartman yöneticisine iletilir. Yönetici tek kullanımlık geçici şifrenizi size iletecektir.
+                  <p className="text-xs uppercase tracking-[0.1em] text-[#8E9BAA] leading-relaxed">
+                    KAPALI SİSTEM GÜVENLİĞİ GEREĞİ TALEBİNİZ YÖNETİCİYE İLETİLİR. YÖNETİCİ TEK KULLANIMLIK GEÇİCİ ŞİFRE OLUŞTURACAKTIR.
                   </p>
                 </div>
 
                 <div className="space-y-2">
-                  <label htmlFor="forgot-email" className="block text-base font-semibold text-slate-900">
-                    Kayıtlı E-posta Adresiniz
+                  <label htmlFor="forgot-email" className="block kicker-caps text-[#111111]">
+                    KAYITLI E-POSTA ADRESİNİZ
                   </label>
                   <input
                     id="forgot-email"
@@ -193,18 +292,18 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                     value={forgotEmail}
                     onChange={(e) => setForgotEmail(e.target.value)}
                     placeholder="ornek@gunesapartmani.local"
-                    className="w-full min-h-[48px] px-4 py-3 text-base bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900"
+                    className="w-full min-h-[50px] px-4 py-3 text-base bg-white border border-[#E2E4E7] rounded-2xl text-[#111111] focus:outline-none focus:border-[#111111]"
                   />
                 </div>
 
                 {error && (
-                  <div role="alert" className="p-4 rounded-xl bg-red-50 border border-red-200 text-base font-medium text-red-800">
+                  <div role="alert" className="p-4 rounded-2xl bg-red-50 border border-red-200 text-sm font-medium text-red-800">
                     {error}
                   </div>
                 )}
 
                 {infoMessage && (
-                  <div role="status" className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-base font-medium text-emerald-900">
+                  <div role="status" className="p-4 rounded-2xl bg-neutral-100 border border-[#E2E4E7] text-sm font-medium text-[#111111]">
                     {infoMessage}
                   </div>
                 )}
@@ -213,9 +312,9 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="flex-1 min-h-[48px] px-5 py-3 text-base font-semibold text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-60 rounded-xl transition-colors"
+                    className="theme-pill-btn flex-1 min-h-[48px] px-5 py-3 text-xs font-semibold tracking-[0.12em] uppercase text-white bg-[#111111] hover:bg-neutral-800 disabled:opacity-60"
                   >
-                    {loading ? 'Gönderiliyor...' : 'Yöneticiye Talep İlet'}
+                    {loading ? 'GÖNDERİLİYOR...' : 'YÖNETİCİYE TALEP İLET'}
                   </button>
                   <button
                     type="button"
@@ -224,49 +323,51 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                       setError('');
                       setInfoMessage('');
                     }}
-                    className="min-h-[48px] px-5 py-3 text-base font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors"
+                    className="theme-pill-btn min-h-[48px] px-5 py-3 text-xs font-semibold tracking-[0.12em] uppercase text-[#111111] border border-[#111111] bg-white hover:bg-[#F5F5F5]"
                   >
-                    Girişe Dön
+                    GİRİŞE DÖN
                   </button>
                 </div>
               </form>
             )}
 
-            {/* Kapalı sistem hatırlatması */}
-            <div className="pt-4 border-t border-slate-200 flex items-start gap-3 text-sm text-slate-600">
-              <ShieldCheck className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="pt-4 border-t border-[#E2E4E7] flex items-start gap-3 text-xs uppercase tracking-[0.08em] text-[#8E9BAA]">
+              <ShieldCheck className="w-4 h-4 text-[#4FA8DC] shrink-0 mt-0.5" aria-hidden="true" />
               <p>
-                Bu portalda dışarıdan serbest kayıt bulunmamaktadır. Hesabınız yoksa lütfen apartman yöneticinizle iletişime geçiniz.
+                DIŞARIDAN SERBEST KAYIT YOKTUR. GÜVENLİK PERSONELİ DE YÖNETİCİ GİRİŞİNDEN KENDİ HESABIYLA OTURUM AÇABİLİR.
               </p>
             </div>
           </div>
 
-          {/* İlk Kurulum Test Hesapları (Seed Data) */}
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          {/* İlk Kurulum Test Hesapları */}
+          <div className="theme-card overflow-hidden bg-white">
             <button
               type="button"
               onClick={() => setShowSeedHelp(!showSeedHelp)}
-              className="w-full px-5 py-3.5 flex items-center justify-between text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+              className="w-full px-6 py-3.5 flex items-center justify-between text-xs font-semibold tracking-[0.12em] uppercase text-[#111111] hover:bg-[#F5F5F5] transition-colors"
             >
-              <span>Test Verileri (Otomatik Oluşturulan Örnek Hesaplar)</span>
-              {showSeedHelp ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              <span>TEST HESAPLARI (OTOMATİK ÖRNEK VERİLER)</span>
+              {showSeedHelp ? <ChevronUp className="w-4 h-4 text-[#4FA8DC]" /> : <ChevronDown className="w-4 h-4 text-[#4FA8DC]" />}
             </button>
             {showSeedHelp && (
-              <div className="px-5 pb-4 pt-2 border-t border-slate-200 space-y-2.5 text-sm">
-                <p className="text-slate-600">
-                  Tüm test hesapları için başlangıç şifresi: <code className="font-mono-tabular font-semibold text-slate-900 bg-slate-100 px-2 py-0.5 rounded">Gunes2026!</code>
+              <div className="px-6 pb-5 pt-3 border-t border-[#E2E4E7] space-y-3 text-xs">
+                <p className="uppercase tracking-[0.08em] text-[#8E9BAA]">
+                  BAŞLANGIÇ ŞİFRESİ:{' '}
+                  <code className="font-mono-tabular font-bold text-[#111111] bg-[#F2F2F2] px-2 py-0.5 rounded">
+                    Gunes2026!
+                  </code>
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {SEED_ACCOUNTS.map((acc) => (
                     <button
                       key={acc.email}
                       type="button"
-                      onClick={() => fillSeedAccount(acc.email)}
-                      className="text-left p-3 rounded-lg border border-slate-200 hover:border-slate-400 hover:bg-slate-50 transition-colors"
+                      onClick={() => fillSeedAccount(acc.email, acc.tab)}
+                      className="text-left p-3 rounded-xl border border-[#E2E4E7] hover:border-[#111111] transition-colors"
                     >
-                      <div className="font-semibold text-slate-900">{acc.roleLabel}</div>
-                      <div className="text-xs font-mono-tabular text-slate-600 truncate">{acc.email}</div>
-                      <div className="text-xs text-slate-500 mt-0.5">{acc.detail}</div>
+                      <div className="font-bold uppercase tracking-[0.06em] text-[#111111]">{acc.roleLabel}</div>
+                      <div className="font-mono-tabular text-[11px] text-[#3F4750] truncate mt-0.5">{acc.email}</div>
+                      <div className="text-[11px] text-[#8E9BAA] mt-0.5">{acc.detail}</div>
                     </button>
                   ))}
                 </div>
@@ -276,11 +377,10 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
         </div>
       </div>
 
-      {/* KVKK Aydınlatma Metni */}
-      <footer className="max-w-3xl mx-auto w-full mt-8 pt-6 border-t border-slate-200 text-center space-y-1.5">
-        <p className="text-sm font-semibold text-slate-800">KVKK Aydınlatma ve Veri Minimizasyonu Bildirimi</p>
-        <p className="text-sm text-slate-600 leading-relaxed">
-          6698 sayılı Kişisel Verilerin Korunması Kanunu kapsamında; sistemde yalnızca daire numarası, ad-soyad ve e-posta bilgileriniz işlenmektedir. TC kimlik numarası, plaka, telefon, finansal gelir veya özel nitelikli kişisel veriler kesinlikle toplanmaz; otopark ve anket işlemleri anonimlik ilkesiyle yürütülür.
+      {/* Alt KVKK Aydınlatma Metni */}
+      <footer className="max-w-7xl mx-auto w-full pt-8 mt-6 border-t border-[#E2E4E7] text-center">
+        <p className="text-[11px] uppercase tracking-[0.1em] text-[#8E9BAA] leading-relaxed">
+          KVKK AYDINLATMA: 6698 SAYILI KANUN KAPSAMINDA YALNIZCA DAİRE NO, AD-SOYAD VE E-POSTA BİLGİLERİ İŞLENİR. TC KİMLİK, PLAKA, TELEFON VEYA ÖZEL VERİLER TOPLANMAZ.
         </p>
       </footer>
     </div>
